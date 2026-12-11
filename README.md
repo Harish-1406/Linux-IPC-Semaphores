@@ -23,14 +23,117 @@ Execute the C Program for the desired output.
 ## Write a C program that implements a producer-consumer system with two processes using Semaphores.
 
 
+```c
+/*
+ * sem.c - Producer Consumer using System V Semaphores
+ */
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/ipc.h>
+#include <sys/sem.h>
+#include <sys/wait.h>
 
+#define NUM_LOOPS 10
+
+/* Required union for semctl */
+union semun {
+    int val;
+    struct semid_ds *buf;
+    unsigned short *array;
+};
+
+/* Wait (P operation) */
+void wait_semaphore(int semid)
+{
+    struct sembuf sem_op;
+
+    sem_op.sem_num = 0;
+    sem_op.sem_op = -1;
+    sem_op.sem_flg = 0;
+
+    semop(semid, &sem_op, 1);
+}
+
+/* Signal (V operation) */
+void signal_semaphore(int semid)
+{
+    struct sembuf sem_op;
+
+    sem_op.sem_num = 0;
+    sem_op.sem_op = 1;
+    sem_op.sem_flg = 0;
+
+    semop(semid, &sem_op, 1);
+}
+
+int main()
+{
+    int semid;
+    union semun sem_val;
+    pid_t pid;
+    int i;
+
+    /* Create semaphore */
+    semid = semget(IPC_PRIVATE, 1, 0666 | IPC_CREAT);
+    if (semid == -1)
+    {
+        perror("semget");
+        exit(1);
+    }
+
+    printf("Semaphore set created, semaphore set id '%d'\n", semid);
+
+    /* Initialize semaphore to 0 */
+    sem_val.val = 0;
+    semctl(semid, 0, SETVAL, sem_val);
+
+    pid = fork();
+
+    if (pid < 0)
+    {
+        perror("fork");
+        exit(1);
+    }
+
+    /* Child Process (Consumer) */
+    if (pid == 0)
+    {
+        for (i = 0; i < NUM_LOOPS; i++)
+        {
+            wait_semaphore(semid);
+            printf("consumer: '%d'\n", i);
+            fflush(stdout);
+        }
+        exit(0);
+    }
+    else
+    {
+        /* Parent Process (Producer) */
+        for (i = 0; i < NUM_LOOPS; i++)
+        {
+            printf("producer: '%d'\n", i);
+            fflush(stdout);
+
+            signal_semaphore(semid);
+            sleep(1);
+        }
+
+        wait(NULL);
+
+        /* Remove semaphore */
+        semctl(semid, 0, IPC_RMID);
+        printf("Semaphore removed\n");
+    }
+
+    return 0;
+}
+```
 ## OUTPUT
-$ ./sem.o 
 
-
-$ ipcs
-
+<img width="893" height="600" alt="image" src="https://github.com/user-attachments/assets/d0e2b27a-2e1e-43f2-bb50-10e28eb80638" />
 
 
 
